@@ -1,4 +1,4 @@
-"""Typed, JSON-friendly domain models for the simulation core."""
+"""Serializable core player, stat, game, and state schemas."""
 
 from __future__ import annotations
 
@@ -63,8 +63,16 @@ class PlayerProfile:
     position: Position = Position.PG
     height_inches: int = 72
     weight_lbs: int = 180
+    wingspan_inches: int = 72
+    hometown: str = ""
     archetype: str = "Playmaking Slasher"
     nationality: str = "United States"
+    starting_badges: list[str] = field(default_factory=list)
+    starting_tier: str = "HIGH_SCHOOL_FRESHMAN"
+    difficulty_realism: int = 50
+    difficulty_injury_frequency: int = 50
+    difficulty_referee_strictness: int = 50
+    difficulty_progression_speed: int = 50
     ratings: Ratings = field(default_factory=Ratings)
     potential_caps: dict[str, int] = field(default_factory=dict)
     fatigue: int = 0
@@ -84,7 +92,21 @@ class PlayerProfile:
             raise ValueError("Height must be between 5'9\" and 7'3\"")
         if not 100 <= self.weight_lbs <= 400:
             raise ValueError("Weight must be between 100 and 400 lbs")
+        modifier = self.wingspan_inches - self.height_inches
+        if not -4 <= modifier <= 8:
+            raise ValueError("Wingspan must be within 4 inches shorter to 8 inches longer than height")
+        if not self.hometown.strip():
+            raise ValueError("Hometown cannot be empty")
         for name in ("fatigue", "morale", "coach_trust", "hype"):
+            value = getattr(self, name)
+            if not 0 <= value <= 100:
+                raise ValueError(f"{name} must be between 0 and 100")
+        for name in (
+            "difficulty_realism",
+            "difficulty_injury_frequency",
+            "difficulty_referee_strictness",
+            "difficulty_progression_speed",
+        ):
             value = getattr(self, name)
             if not 0 <= value <= 100:
                 raise ValueError(f"{name} must be between 0 and 100")
@@ -164,7 +186,7 @@ class GameState:
     league_context: dict[str, Any] = field(default_factory=dict)
     season_schedule: list[dict[str, Any]] = field(default_factory=list)
     narrative_flags: list[str] = field(default_factory=list)
-    version: int = 1
+    version: int = 2
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -175,11 +197,16 @@ class GameState:
         player_data["position"] = Position(player_data.get("position", "PG"))
         player_data["ratings"] = Ratings(**player_data.get("ratings", {}))
         player_data["career_stats"] = [SeasonStats(**item) for item in player_data.get("career_stats", [])]
+        legacy_wingspan = player_data.get("wingspan_inches", player_data.get("height_inches", 72))
+        player_data.setdefault("wingspan_inches", legacy_wingspan)
+        player_data.setdefault("hometown", "")
+        player_data.setdefault("starting_badges", [])
+        player_data.setdefault("starting_tier", "HIGH_SCHOOL_FRESHMAN")
         return cls(
             player=PlayerProfile(**player_data),
             career_stage=data.get("career_stage", "HIGH_SCHOOL"),
             league_context=data.get("league_context", {}),
             season_schedule=data.get("season_schedule", []),
             narrative_flags=data.get("narrative_flags", []),
-            version=data.get("version", 1),
+            version=data.get("version", 2),
         )
