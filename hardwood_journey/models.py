@@ -12,7 +12,7 @@ class Position(StrEnum):
     PG = "PG"
     SG = "SG"
     SF = "SF"
-    PF = "PF"
+    PF = "PF'
     C = "C"
 
 
@@ -64,7 +64,7 @@ class PlayerProfile:
     height_inches: int = 72
     weight_lbs: int = 180
     wingspan_inches: int = 72
-    hometown: str = ""
+    hometown: str = "Unknown"
     archetype: str = "Playmaking Slasher"
     nationality: str = "United States"
     starting_badges: list[str] = field(default_factory=list)
@@ -79,6 +79,8 @@ class PlayerProfile:
     morale: int = 50
     coach_trust: int = 50
     hype: int = 0
+    fan_approval: int = 50
+    media_pressure: int = 0
     gpa: float | None = 3.0
     career_stats: list[SeasonStats] = field(default_factory=list)
     id: str = field(default_factory=lambda: str(uuid4()))
@@ -97,14 +99,12 @@ class PlayerProfile:
             raise ValueError("Wingspan must be within 4 inches shorter to 8 inches longer than height")
         if not self.hometown.strip():
             raise ValueError("Hometown cannot be empty")
-        for name in ("fatigue", "morale", "coach_trust", "hype"):
+        for name in ("fatigue", "morale", "coach_trust", "hype", "fan_approval", "media_pressure"):
             value = getattr(self, name)
             if not 0 <= value <= 100:
                 raise ValueError(f"{name} must be between 0 and 100")
         for name in (
-            "difficulty_realism",
-            "difficulty_injury_frequency",
-            "difficulty_referee_strictness",
+            "difficulty_realism", "difficulty_injury_frequency", "difficulty_referee_strictness",
             "difficulty_progression_speed",
         ):
             value = getattr(self, name)
@@ -186,7 +186,7 @@ class GameState:
     league_context: dict[str, Any] = field(default_factory=dict)
     season_schedule: list[dict[str, Any]] = field(default_factory=list)
     narrative_flags: list[str] = field(default_factory=list)
-    version: int = 2
+    version: int = 3
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -197,16 +197,18 @@ class GameState:
         player_data["position"] = Position(player_data.get("position", "PG"))
         player_data["ratings"] = Ratings(**player_data.get("ratings", {}))
         player_data["career_stats"] = [SeasonStats(**item) for item in player_data.get("career_stats", [])]
-        legacy_wingspan = player_data.get("wingspan_inches", player_data.get("height_inches", 72))
-        player_data.setdefault("wingspan_inches", legacy_wingspan)
-        player_data.setdefault("hometown", "")
+        legacy_height = player_data.get("height_inches", 72)
+        player_data.setdefault("wingspan_inches", legacy_height)
+        player_data.setdefault("hometown", "Unknown")
         player_data.setdefault("starting_badges", [])
         player_data.setdefault("starting_tier", "HIGH_SCHOOL_FRESHMAN")
+        player_data.setdefault("fan_approval", 50)
+        player_data.setdefault("media_pressure", 0)
         return cls(
             player=PlayerProfile(**player_data),
             career_stage=data.get("career_stage", "HIGH_SCHOOL"),
             league_context=data.get("league_context", {}),
             season_schedule=data.get("season_schedule", []),
             narrative_flags=data.get("narrative_flags", []),
-            version=data.get("version", 2),
+            version=data.get("version", 3),
         )
