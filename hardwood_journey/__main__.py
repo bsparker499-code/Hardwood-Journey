@@ -1,6 +1,6 @@
-"""Run the interactive Hardwood Journey career CLI."""
+"""Run the interactive Hardwood Journey full career CLI."""
 
-from .cli import main
+from .career_cli import main
 
 if __name__ == "__main__":
     main()
